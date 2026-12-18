@@ -1,0 +1,10 @@
+This distribution embeds binary components from third parties:
+
+- wintun.dll 0.14.1 — Copyright (c) 2018-2024 WireGuard LLC.
+  Prebuilt binaries are redistributable; see https://www.wintun.net
+  License text: https://git.zx2c4.com/wintun/plain/LICENSE.txt
+
+- wireguard-go — Copyright (c) 2017-2024 WireGuard LLC, MIT.
+- golang.org/x/crypto — Copyright (c) 2009 The Go Authors, BSD-3-Clause.
+
+The MIT license above applies to the sesame source code only.

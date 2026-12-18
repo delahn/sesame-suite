@@ -1,0 +1,9 @@
+*.exe
+sesame-hub-*
+sesame-desktop-*
+out/
+bin/
+obj/
+data/
+tmp/
+__pycache__/

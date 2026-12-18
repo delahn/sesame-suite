@@ -1,0 +1,444 @@
+// ---------------------------------------------------------------- capabilities & install
+
+// Capability describes what a machine can do. The hub uses it to decide which
+// job may run where; the UI uses it to show what is missing.
+type Capability struct {
+	Host      string            `json:"host"`
+	OS        string            `json:"os"`
+	Arch      string            `json:"arch"`
+	CPUCores  int               `json:"cpu_cores"`
+	RAMGB     int               `json:"ram_gb"`
+	DiskFree  int               `json:"disk_free_gb"`
+	GPUs      []GPU             `json:"gpus"`
+	Tools     map[string]string `json:"tools"`
+	Features  map[string]bool   `json:"features"`
+	Roles     []string          `json:"roles"`
+	CheckedAt string            `json:"checked_at"`
+}
+
+type GPU struct {
+	Name   string `json:"name"`
+	VRAMGB int    `json:"vram_gb"`
+}
+
+func firstLineOf(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return strings.TrimSpace(s[:i])
+	}
+	return strings.TrimSpace(s)
+}
+
+// which returns the path of a tool, or "" when it is not installed.
+func which(name string) string {
+	p, err := exec.LookPath(name)
+	if err != nil {
+		return ""
+	}
+	return p
+}
+
+func gatherCapabilities() Capability {
+	host, _ := os.Hostname()
+	c := Capability{
+		Host: host, OS: runtime.GOOS, Arch: runtime.GOARCH,
+		Tools: map[string]string{}, Features: map[string]bool{},
+		CheckedAt: time.Now().Format(time.RFC3339),
+	}
+	c.CPUCores = runtime.NumCPU()
+
+	switch runtime.GOOS {
+	case "windows":
+		if out, err := run("powershell", "-NoProfile", "-Command",
+			"[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB)"); err == nil {
+			c.RAMGB, _ = strconv.Atoi(firstLineOf(out))
+		}
+		if out, err := run("powershell", "-NoProfile", "-Command",
+			"[math]::Round((Get-PSDrive C).Free/1GB)"); err == nil {
+			c.DiskFree, _ = strconv.Atoi(firstLineOf(out))
+		}
+		if out, err := run("nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"); err == nil {
+			for _, line := range strings.Split(out, "\n") {
+				parts := strings.Split(line, ",")
+				if len(parts) < 2 {
+					continue
+				}
+				mb, _ := strconv.Atoi(strings.TrimSpace(parts[1]))
+				c.GPUs = append(c.GPUs, GPU{Name: strings.TrimSpace(parts[0]), VRAMGB: mb / 1024})
+			}
+		}
+	case "darwin":
+		if out, err := run("sysctl", "-n", "hw.memsize"); err == nil {
+			if n, err := strconv.ParseInt(firstLineOf(out), 10, 64); err == nil {
+				c.RAMGB = int(n / (1 << 30))
+			}
+		}
+		if out, err := run("sysctl", "-n", "hw.model"); err == nil {
+			c.GPUs = append(c.GPUs, GPU{Name: firstLineOf(out), VRAMGB: 0})
+		}
+	default:
+		if b, err := os.ReadFile("/proc/meminfo"); err == nil {
+			for _, line := range strings.Split(string(b), "\n") {
+				if strings.HasPrefix(line, "MemTotal:") {
+					fields := strings.Fields(line)
+					if len(fields) > 1 {
+						if kb, err := strconv.Atoi(fields[1]); err == nil {
+							c.RAMGB = kb / (1024 * 1024)
+						}
+					}
+				}
+			}
+		}
+		if out, err := run("df", "-Pk", "/"); err == nil {
+			lines := strings.Split(strings.TrimSpace(out), "\n")
+			if len(lines) > 1 {
+				fields := strings.Fields(lines[len(lines)-1])
+				if len(fields) > 3 {
+					if kb, err := strconv.Atoi(fields[3]); err == nil {
+						c.DiskFree = kb / (1024 * 1024)
+					}
+				}
+			}
+		}
+		if out, err := run("nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"); err == nil {
+			for _, line := range strings.Split(out, "\n") {
+				parts := strings.Split(line, ",")
+				if len(parts) < 2 {
+					continue
+				}
+				mb, _ := strconv.Atoi(strings.TrimSpace(parts[1]))
+				c.GPUs = append(c.GPUs, GPU{Name: strings.TrimSpace(parts[0]), VRAMGB: mb / 1024})
+			}
+		}
+	}
+
+	for _, tool := range []string{"python", "python3", "git", "blender", "docker", "ssh", "ssh-keygen"} {
+		if p := which(tool); p != "" {
+			c.Tools[tool] = p
+		}
+	}
+	// ComfyUI is not on PATH; look for the usual checkouts.
+	for _, cand := range []string{"ComfyUI/main.py", "comfyui/main.py"} {
+		if _, err := os.Stat(cand); err == nil {
+			c.Tools["comfyui"] = cand
+		}
+	}
+
+	_, tunErr := os.Stat("/dev/net/tun")
+	c.Features["tun"] = tunErr == nil || runtime.GOOS == "windows"
+	c.Features["admin"] = privEscalated()
+	c.Features["ssh_server"] = runtime.GOOS != "windows" ||
+		which("sshd") != "" || fileExists(`C:\ProgramData\ssh\sshd_config`)
+
+	// Roles are the labels the scheduler matches on.
+	if len(c.GPUs) > 0 {
+		c.Roles = append(c.Roles, "gpu")
+		for _, g := range c.GPUs {
+			if g.VRAMGB >= 12 {
+				c.Roles = append(c.Roles, "gpu-large")
+			}
+		}
+	}
+	if c.Tools["comfyui"] != "" {
+		c.Roles = append(c.Roles, "comfyui")
+	}
+	if c.Tools["blender"] != "" {
+		c.Roles = append(c.Roles, "blender")
+	}
+	return c
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+func cmdCapabilities(args []string) int {
+	fs := flag.NewFlagSet("capabilities", flag.ExitOnError)
+	asJSON := fs.Bool("json", false, "machine readable (default is a table)")
+	out := fs.String("out", "", "also write the JSON to this file")
+	_ = fs.Parse(args)
+
+	c := gatherCapabilities()
+	b, _ := json.MarshalIndent(c, "", "  ")
+	if *out != "" {
+		if err := os.WriteFile(*out, append(b, '\n'), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 1
+		}
+	}
+	if *asJSON || *out != "" {
+		fmt.Println(string(b))
+		return 0
+	}
+	fmt.Printf("%s — %s/%s\n", c.Host, c.OS, c.Arch)
+	fmt.Printf("  cpu      : %d cores\n", c.CPUCores)
+	fmt.Printf("  ram      : %d GB   disk free: %d GB\n", c.RAMGB, c.DiskFree)
+	if len(c.GPUs) == 0 {
+		fmt.Printf("  gpu      : none detected\n")
+	}
+	for _, g := range c.GPUs {
+		fmt.Printf("  gpu      : %s (%d GB)\n", g.Name, g.VRAMGB)
+	}
+	fmt.Printf("  roles    : %s\n", strings.Join(c.Roles, ", "))
+	fmt.Printf("  tools    :\n")
+	keys := make([]string, 0, len(c.Tools))
+	for k := range c.Tools {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Printf("    %-10s %s\n", k, c.Tools[k])
+	}
+	return 0
+}
+
+// InstallStep is one row in the setup checklist.
+type InstallStep struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Detail   string `json:"detail"`
+	State    string `json:"state"`   // ok | missing | manual
+	Auto     bool   `json:"auto"`    // can sesame do it itself
+	Command  string `json:"command"` // for manual steps
+	Requires string `json:"requires,omitempty"`
+}
+
+func setupSteps(c Capability) []InstallStep {
+	var steps []InstallStep
+
+	sshState := "missing"
+	if c.Features["ssh_server"] {
+		sshState = "ok"
+	}
+	steps = append(steps, InstallStep{
+		ID: "ssh", Title: "SSH server",
+		Detail: "lets an operator (and the fleet) reach this machine",
+		State:  sshState, Auto: true,
+	})
+
+	auto := "missing"
+	if fileExists(autostartPath()) {
+		auto = "ok"
+	}
+	steps = append(steps, InstallStep{
+		ID: "autostart", Title: "Keep the tunnel running",
+		Detail: "starts the tunnel at login and restarts it on failure",
+		State:  auto, Auto: true, Requires: "a sealed config",
+	})
+
+	if _, ok := c.Tools["python3"]; !ok {
+		if _, ok2 := c.Tools["python"]; !ok2 {
+			cmd := map[string]string{
+				"windows": "winget install -e --id Python.Python.3.12",
+				"darwin":  "brew install python@3.12",
+				"linux":   "sudo apt install python3 python3-venv",
+			}[c.OS]
+			steps = append(steps, InstallStep{
+				ID: "python", Title: "Python 3", Detail: "needed by most workloads",
+				State: "missing", Auto: false, Command: cmd,
+			})
+		}
+	}
+
+	if _, ok := c.Tools["git"]; !ok {
+		cmd := map[string]string{
+			"windows": "winget install -e --id Git.Git",
+			"darwin":  "brew install git",
+			"linux":   "sudo apt install git",
+		}[c.OS]
+		steps = append(steps, InstallStep{
+			ID: "git", Title: "Git", Detail: "needed to fetch workloads",
+			State: "missing", Auto: false, Command: cmd,
+		})
+	}
+
+	if _, ok := c.Tools["comfyui"]; !ok {
+		steps = append(steps, InstallStep{
+			ID: "comfyui", Title: "ComfyUI",
+			Detail: "image generation worker — large download (models are not included)",
+			State:  "manual", Auto: false,
+			Command: "git clone https://github.com/comfyanonymous/ComfyUI && cd ComfyUI && pip install -r requirements.txt",
+		})
+	}
+	if _, ok := c.Tools["blender"]; !ok {
+		cmd := map[string]string{
+			"windows": "winget install -e --id BlenderFoundation.Blender",
+			"darwin":  "brew install --cask blender",
+			"linux":   "sudo snap install blender --classic",
+		}[c.OS]
+		steps = append(steps, InstallStep{
+			ID: "blender", Title: "Blender", Detail: "rendering and 3D workloads",
+			State: "manual", Auto: false, Command: cmd,
+		})
+	}
+	return steps
+}
+
+func autostartPath() string {
+	switch runtime.GOOS {
+	case "windows":
+		base := os.Getenv("LOCALAPPDATA")
+		return filepath.Join(base, "sesame", "autostart.flag")
+	case "darwin":
+		home, _ := os.UserHomeDir()
+		return filepath.Join(home, "Library", "LaunchAgents", "de.sesame.tunnel.plist")
+	default:
+		return "/etc/systemd/system/sesame.service"
+	}
+}
+
+// applyStep performs the automatable steps. Heavy tools are never installed
+// silently — they stay manual on purpose.
+func applyStep(id string) (string, error) {
+	switch id {
+	case "ssh":
+		if runtime.GOOS == "windows" {
+			if out, err := run("powershell", "-NoProfile", "-Command",
+				"$c=Get-WindowsCapability -Online -Name 'OpenSSH.Server*'; if($c.State -ne 'Installed'){Add-WindowsCapability -Online -Name $c.Name}; Set-Service sshd -StartupType Automatic; Start-Service sshd"); err != nil {
+				return "", fmt.Errorf("%v (%s)", err, firstLineOf(out))
+			}
+			return "OpenSSH server installed and running", nil
+		}
+		if runtime.GOOS == "darwin" {
+			if out, err := run("systemsetup", "-setremotelogin", "on"); err != nil {
+				return "", fmt.Errorf("%v (%s)", err, firstLineOf(out))
+			}
+			return "remote login enabled", nil
+		}
+		if out, err := run("systemctl", "enable", "--now", "ssh"); err != nil {
+			if out2, err2 := run("systemctl", "enable", "--now", "sshd"); err2 != nil {
+				return "", fmt.Errorf("%v (%s)", err, firstLineOf(out+out2))
+			}
+		}
+		return "sshd enabled", nil
+	case "autostart":
+		return "", errors.New("run: sesame install --apply autostart --config <bundle> (needs the config path)")
+	}
+	return "", fmt.Errorf("unknown step %q", id)
+}
+
+func cmdInstall(args []string) int {
+	fs := flag.NewFlagSet("install", flag.ExitOnError)
+	asJSON := fs.Bool("json", false, "machine readable plan")
+	apply := fs.String("apply", "", "comma separated step ids to execute")
+	cfg := fs.String("config", "", "sealed config, needed by the autostart step")
+	_ = fs.Parse(args)
+
+	c := gatherCapabilities()
+	steps := setupSteps(c)
+
+	if *apply != "" {
+		for _, id := range strings.Split(*apply, ",") {
+			id = strings.TrimSpace(id)
+			if id == "" {
+				continue
+			}
+			if id == "autostart" {
+				if *cfg == "" {
+					fmt.Fprintln(os.Stderr, "error: autostart needs --config <bundle>")
+					return 2
+				}
+				msg, err := installAutostart(*cfg)
+				if err != nil {
+					fmt.Fprintln(os.Stderr, "error:", err)
+					return 5
+				}
+				fmt.Println("✓", msg)
+				continue
+			}
+			msg, err := applyStep(id)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return 5
+			}
+			fmt.Println("✓", msg)
+		}
+		steps = setupSteps(gatherCapabilities())
+	}
+
+	if *asJSON {
+		b, _ := json.MarshalIndent(map[string]any{
+			"version": version, "host": c.Host, "steps": steps, "capabilities": c,
+		}, "", "  ")
+		fmt.Println(string(b))
+		return 0
+	}
+	fmt.Printf("setup — %s (%s)\n\n", c.Host, c.OS)
+	for _, s := range steps {
+		mark := map[string]string{"ok": "ok  ", "missing": "FEHLT", "manual": "manuell"}[s.State]
+		fmt.Printf("  [%s] %-16s %s\n", mark, s.Title, s.Detail)
+		if s.State == "missing" && s.Command != "" {
+			fmt.Printf("              %s\n", s.Command)
+		}
+		if s.State == "missing" && s.Auto {
+			fmt.Printf("              install: sesame install --apply %s\n", s.ID)
+		}
+	}
+	fmt.Println()
+	return 0
+}
+
+// installAutostart registers a scheduled task (Windows) or systemd unit.
+func installAutostart(cfgPath string) (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	switch runtime.GOOS {
+	case "windows":
+		flagDir := filepath.Dir(autostartPath())
+		_ = os.MkdirAll(flagDir, 0o755)
+		ps := fmt.Sprintf(`$a=New-ScheduledTaskAction -Execute '%s' -Argument 'up --config "%s" --json'; `+
+			`$t=New-ScheduledTaskTrigger -AtLogOn; `+
+			`$s=New-ScheduledTaskSettingsSet -Hidden -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero); `+
+			`Register-ScheduledTask -TaskName 'sesame' -Action $a -Trigger $t -Settings $s -RunLevel Highest -Force | Out-Null`, exe, cfgPath)
+		if out, err := run("powershell", "-NoProfile", "-Command", ps); err != nil {
+			return "", fmt.Errorf("%v (%s)", err, firstLineOf(out))
+		}
+		if err := os.WriteFile(autostartPath(), []byte(cfgPath+"\n"), 0o644); err != nil {
+			return "", err
+		}
+		return "scheduled task 'sesame' created (runs at logon, restarts on failure)", nil
+	case "darwin":
+		home, _ := os.UserHomeDir()
+		dir := filepath.Join(home, "Library", "LaunchAgents")
+		_ = os.MkdirAll(dir, 0o755)
+		plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>de.sesame.tunnel</string>
+  <key>ProgramArguments</key><array><string>%s</string><string>up</string><string>--config</string><string>%s</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict></plist>`, exe, cfgPath)
+		if err := os.WriteFile(autostartPath(), []byte(plist), 0o644); err != nil {
+			return "", err
+		}
+		_, _ = run("launchctl", "load", "-w", autostartPath())
+		return "launchd agent de.sesame.tunnel installed", nil
+	default:
+		unit := fmt.Sprintf(`[Unit]
+Description=sesame tunnel
+After=network-online.target
+
+[Service]
+ExecStart=%s up --config %s --json
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+`, exe, cfgPath)
+		p := autostartPath()
+		if err := os.WriteFile(p, []byte(unit), 0o644); err != nil {
+			return "", err
+		}
+		if out, err := run("systemctl", "daemon-reload"); err != nil {
+			return "", fmt.Errorf("%v (%s)", err, firstLineOf(out))
+		}
+		if out, err := run("systemctl", "enable", "--now", "sesame"); err != nil {
+			return "", fmt.Errorf("%v (%s)", err, firstLineOf(out))
+		}
+		return "systemd unit sesame enabled", nil
+	}
+}
