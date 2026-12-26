@@ -1,0 +1,6 @@
+sesame-hub links the following libraries:
+
+- wireguard-go — Copyright (c) 2017-2024 WireGuard LLC, MIT.
+- golang.org/x/crypto — Copyright (c) 2009 The Go Authors, BSD-3-Clause.
+
+No third-party binaries are embedded.

@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sesame hub</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--line:#262b36;--text:#d7dce4;--dim:#8b93a5;--dim2:#6b7482;
+      --ok:#5cd39b;--warn:#f0b45c;--bad:#ef6b6b;--accent:#7fb2ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent);text-decoration:none}
+header{display:flex;align-items:center;gap:14px;padding:18px 26px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;font-weight:600;letter-spacing:.2px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;background:#1f3b2f;color:var(--ok)}
+.pill.gray{background:#232833;color:var(--dim)}
+.pill.warn{background:#3a3120;color:var(--warn)}
+.pill.bad{background:#3a2222;color:var(--bad)}
+.spacer{flex:1}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:12px 26px 0}
+nav button{background:transparent;border:1px solid transparent;color:var(--dim);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px}
+nav button:hover{color:var(--text)}
+nav button.active{background:var(--card);border-color:var(--line);color:var(--text)}
+main{padding:18px 26px 40px;max-width:1500px}
+section{display:none} section.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card .k{color:var(--dim2);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.card .v{font-size:22px;font-weight:600;margin-top:4px}
+.card .s{color:var(--dim2);font-size:12px;margin-top:2px}
+h2{font-size:14px;margin:22px 0 8px;color:var(--dim);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--dim2);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid #1c2129;vertical-align:top}
+tr:hover td{background:#141821}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#3b414d}
+.dot.on{background:var(--ok)} .dot.off{background:#4a3a3a}
+button.act{background:#1f2530;border:1px solid var(--line);color:var(--text);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer}
+button.act:hover{border-color:#3a4250}
+button.act.danger:hover{border-color:#7a3b3b;color:#ffb3b3}
+button.primary{background:#233a5c;border:1px solid #2f4d78;color:#cfe3ff;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer}
+button.primary:hover{background:#2a4570}
+a.dl{display:inline-block;background:#1f2530;border:1px solid var(--line);color:var(--text);border-radius:7px;padding:3px 10px;font-size:12px}
+a.dl:hover{border-color:#3a4250}
+input,textarea,select{background:#0d1016;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:13px/1.45 inherit}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#3a4a66}
+label{display:block;color:var(--dim);font-size:12px;margin:10px 0 4px}
+textarea{width:100%;min-height:340px;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row > div{flex:1;min-width:150px}
+.hint{color:var(--dim2);font-size:12px;margin-top:6px}
+.err{color:var(--bad)} .good{color:var(--ok)}
+pre{background:#0d1016;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;overflow:auto;max-height:220px}
+.split{display:grid;grid-template-columns:260px 1fr;gap:14px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.list button{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid #1c2129;color:var(--text);padding:10px 14px;cursor:pointer;font-size:13px}
+.list button:hover{background:#141821}
+.list button.active{background:#1c2330;color:#fff}
+.tag{display:inline-block;background:#232833;color:var(--dim);border-radius:6px;padding:1px 7px;font-size:11px;margin-right:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>sesame hub</h1>
+  <span class="pill" id="ver">…</span>
+  <span class="spacer"></span>
+  <span class="pill gray" id="clock"></span>
+</header>
+
+<nav>
+  <button data-tab="over" class="active">Übersicht</button>
+  <button data-tab="machines">Rechner</button>
+  <button data-tab="jobs">Aufträge</button>
+  <button data-tab="proto">Protokoll</button>
+  <button data-tab="files">Dateien</button>
+  <button data-tab="flows">Workflows</button>
+  <button data-tab="tools">Software</button>
+  <button data-tab="tunnel">Tunnel</button>
+  <button data-tab="dl">Installieren</button>
+  <button data-tab="api">API</button>
+</nav>
+
+<main>
+  <section id="over" class="active">
+    <div class="grid">
+      <div class="card"><div class="k">Rechner online</div><div class="v" id="kOnline">–</div><div class="s" id="kOnlineSub">–</div></div>
+      <div class="card"><div class="k">Aufträge</div><div class="v" id="kJobs">–</div><div class="s" id="kJobsSub">–</div></div>
+      <div class="card"><div class="k">Tauschordner</div><div class="v" id="kFiles">–</div><div class="s" id="kFilesSub">–</div></div>
+      <div class="card"><div class="k">Workflows</div><div class="v" id="kFlows">–</div><div class="s">Vorlagen im Hub</div></div>
+    </div>
+    <h2>Rechner</h2>
+    <table id="tblMachines"></table>
+    <h2>Letzte Aufträge</h2>
+    <table id="tblJobsMini"></table>
+  </section>
+
+  <section id="machines">
+    <h2>Rechner im Inventar</h2>
+    <table id="tblMachinesFull"></table>
+    <p class="hint">„beat" heißt: der Client hat sich selbst gemeldet. „probe" heißt: der Hub hat nur einen Port offen gesehen — Adresse, Rollen und Werkzeuge fehlen dann.</p>
+  </section>
+
+  <section id="jobs">
+    <div class="row" style="margin-bottom:10px">
+      <div style="max-width:220px"><label>Status</label>
+        <select id="jobFilter">
+          <option value="">alle</option><option>queued</option><option>running</option>
+          <option>done</option><option>failed</option><option>canceled</option>
+        </select>
+      </div>
+      <div style="flex:0"><button class="act" onclick="loadJobs()">Neu laden</button></div>
+    </div>
+    <table id="tblJobs"></table>
+  </section>
+
+  <section id="proto">
+    <div class="row" style="margin-bottom:10px">
+      <div style="max-width:220px"><label>Quelle</label>
+        <select id="logFilter"><option value="">alle</option></select>
+      </div>
+      <div style="flex:0"><button class="act" onclick="loadLog()">Neu laden</button></div>
+    </div>
+    <table id="tblLog"></table>
+    <p class="hint">Neueste zuerst, Zeitstempel pro Eintrag. „hub" protokolliert Einreihen, Übernahme und Ende der Aufträge; die Clients melden Ankunft und eigene Zeilen dazu.</p>
+  </section>
+
+  <section id="files">
+    <h2>Tauschordner</h2>
+    <table id="tblFiles"></table>
+    <p class="hint">Dateien werden nach Ablauf automatisch gelöscht. Der Chat auf dem NAS holt Ergebnisse hier ab.</p>
+  </section>
+
+  <section id="flows">
+    <div class="split">
+      <div>
+        <div id="flowFilter" class="hint" style="margin:0 0 6px"></div>
+        <div class="list" id="flowList"></div>
+        <div class="row" style="margin-top:10px">
+          <div><input id="flowNew" placeholder="neuer Name, z. B. produkt"></div>
+          <div style="flex:0"><button class="act" onclick="newFlow()">Neu</button></div>
+        </div>
+      </div>
+      <div>
+        <div class="row">
+          <div><label>Name</label><input id="flowName" readonly></div>
+          <div><label>Titel</label><input id="flowTitle" placeholder="z. B. Bild bearbeiten"></div>
+          <div><label>Tags (Komma)</label><input id="flowTags" placeholder="t2i, qwen"></div>
+        </div>
+        <div class="hint mono" id="flowFacts" style="margin:6px 0"></div>
+        <div class="row" style="margin:0 0 10px">
+          <div style="flex:0"><button class="act" onclick="saveFlow()">Speichern</button></div>
+          <div style="flex:0"><button class="act danger" onclick="delFlow()">Löschen</button></div>
+        </div>
+        <label>ComfyUI-Graph (API-Format) — Platzhalter: {{prompt}} {{negative}} {{width}} {{height}} {{steps}} {{seed}} {{prefix}}</label>
+        <textarea id="flowBody" spellcheck="false"></textarea>
+        <div class="hint" id="flowMsg">Nur API-Format. In ComfyUI: „Save (API Format)". Der Hub prüft beim Speichern auf <span class="mono">class_type</span> in jedem Knoten.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <h2>Software-Liste</h2>
+    <p class="hint">Diese Liste bestimmt, was der Client erkennt und was er installieren kann. Sie liegt im Hub; der Client liest sie bei jedem Werkzeug-Scan.</p>
+    <div class="list" id="toolList"></div>
+    <div class="row" style="margin-top:8px">
+      <div style="flex:0"><button class="act" onclick="newTool()">+ Eintrag</button></div>
+      <div class="hint" style="align-self:center">legt einen neuen Eintrag im Editor an — Name anpassen, dann „Speichern“</div>
+    </div>
+    <div style="margin-top:12px">
+      <label>Eintrag (JSON)</label>
+      <textarea id="toolBody" spellcheck="false" style="min-height:320px"></textarea>
+      <div class="row" style="margin-top:8px">
+        <div style="flex:0"><button class="act" onclick="saveTool()">Speichern</button></div>
+        <div style="flex:0"><button class="act danger" onclick="delTool()">Entfernen</button></div>
+        <div style="flex:0"><button class="act" onclick="resetTools()">Standard wiederherstellen</button></div>
+      </div>
+      <div class="hint" id="toolMsg"></div>
+    </div>
+  </section>
+
+  <section id="dl">
+    <h2>Installieren</h2>
+    <p class="hint">Alles, was ein neuer Rechner braucht, kommt von hier: Kern je Plattform, der Desktop für Windows.
+      Die Dateien liegen auf dem Hub — keine Internetverbindung nötig, keine zweite Quelle.
+      Nach dem Laden im Reiter <b>Tunnel</b> ein Bundle für den Rechner erzeugen und einspielen.</p>
+    <table class="tbl">
+      <thead><tr><th>Sorte</th><th>Fassung</th><th>Plattform</th><th>Größe</th><th>Prüfsumme</th><th></th></tr></thead>
+      <tbody id="dlRows"><tr><td colspan="6" class="hint">lädt …</td></tr></tbody>
+    </table>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:0"><label style="display:flex;gap:8px;align-items:center;cursor:pointer">
+        <input type="checkbox" id="dlAll" onchange="loadDownloads()" style="width:auto"> alle Fassungen zeigen</label></div>
+    </div>
+    <div id="dlMsg" class="hint"></div>
+    <p class="hint" style="margin-top:10px">Die Prüfsumme (SHA-256, gekürzt) lässt sich mit
+      <span class="mono">sha256sum</span> bzw. <span class="mono">Get-FileHash</span> gegenprüfen. Ältere Fassungen bleiben erreichbar,
+      stehen aber nicht im Weg.</p>
+  </section>
+
+  <section id="tunnel">
+    <h2>Tunnel-Netze</h2>
+    <p class="hint">Art <b>Router</b>: der Tunnel kommt aus einer Fritzbox — das Bundle entsteht unten aus der <span class="mono">.conf</span>. Art <b>Hub</b>: der Hub ist selbst WireGuard-Server, hält die Schlüssel und gibt den Takt — dann muss der UDP-Port im Router auf die Hub-Adresse weitergeleitet werden. Beide Arten laufen parallel, und jeder Rechner nimmt Aufträge vom selben Hub an, egal in welchem Netz er hängt.</p>
+    <table class="tbl">
+      <thead><tr><th>Netz</th><th>Art</th><th>Subnetz</th><th>Port</th><th>Endpunkt</th><th>Peers</th><th></th></tr></thead>
+      <tbody id="netRows"><tr><td colspan="7" class="hint">lädt …</td></tr></tbody>
+    </table>
+    <details style="margin:12px 0 4px">
+      <summary class="hint" style="cursor:pointer">Neues Netz anlegen</summary>
+      <div class="row" style="margin-top:8px">
+        <div><label>Name</label><input id="nName" placeholder="buero-vpn"></div>
+        <div style="max-width:210px"><label>Art</label>
+          <select id="nKind"><option value="hub">Hub (eigener Server)</option><option value="router">Router (Fritzbox)</option></select></div>
+        <div style="max-width:190px"><label>Subnetz</label><input id="nSubnet" placeholder="198.51.100.0/24"></div>
+        <div style="max-width:130px"><label>UDP-Port</label><input id="nPort" value="51820"></div>
+        <div><label>Endpunkt (nur Hub)</label><input id="nEndpoint" placeholder="vpn.beispiel.de:51820"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div style="flex:0"><button id="nAddBtn" class="primary" onclick="addNetwork()">Netz anlegen</button></div>
+      </div>
+      <p class="hint">Bei Art „Hub" entstehen die Schlüssel im Hub. Der Endpunkt ist die von außen erreichbare Adresse mit Port; fehlt er, lässt er sich später nachtragen. Ein Portwechsel zieht den Endpunkt mit.</p>
+    </details>
+    <div id="netMsg" class="hint"></div>
+
+    <h2 style="margin-top:26px">Neuen Tunnel anlegen</h2>
+    <p class="hint">Aus einer Fritzbox-/WireGuard-Config wird ein versiegeltes Bundle gebaut. Die Passphrase mündlich weitergeben, nicht per Mail — leer lassen erzeugt eine, die dann einmal angezeigt wird. Welche Rollen der Rechner hat, meldet er später selbst.</p>
+    <div class="row">
+      <div><label>Name des Rechners</label><input id="tName" placeholder="buero-pc"></div>
+      <div style="max-width:220px"><label>Passphrase (leer lassen = wird erzeugt)</label><input id="tPass" type="password"></div>
+      <div style="max-width:170px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tSsh"> SSH-Zugang</label>
+        <p class="hint" style="margin-top:2px">nur anhaken, wenn jemand per SSH auf den Rechner soll — wird dort erst nach Rückfrage eingerichtet</p></div>
+    </div>
+    <details style="margin:8px 0 4px">
+      <summary class="hint" style="cursor:pointer">Erweitert: Rolle und Ziel-Adressen im Tunnel</summary>
+      <div class="row" style="margin-top:8px">
+        <div><label>Rolle (optional, nur Notiz)</label><input id="tRole" placeholder="wird vom Rechner gemeldet"></div>
+        <div style="max-width:320px"><label>Nur über den Tunnel</label><input id="tOnly" placeholder="leer = nur der Hub"></div>
+      </div>
+      <p class="hint">Rollen kommen aus dem Heartbeat des Rechners und steuern, wer Aufträge annehmen darf — hier ist das Feld nur eine Notiz. „Nur über den Tunnel" legt fest, welche Adressen der neue Rechner im Netz erreichen darf; leer bleibt es beim Hub. Weitere Ziele als einzelne /32 hintereinander, z. B. <span class="mono">&lt;ziel&gt;/32</span> (Fernwartung) und <span class="mono">&lt;ziel-2&gt;/32</span> (Ablage). Niemals ein /24: das leitet sonst unter Umständen das Heimnetz des neuen Rechners um.</p>
+    </details>
+    <label>WireGuard-Config des Peers ([Interface] … [Peer] …)</label>
+    <textarea id="tConf" style="min-height:200px" placeholder="[Interface]&#10;PrivateKey = …&#10;Address = 10.255.255.3/32&#10;&#10;[Peer]&#10;PublicKey = …&#10;Endpoint = …&#10;AllowedIPs = …"></textarea>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:0"><button class="primary" onclick="makeTunnel()">Bundle bauen</button></div>
+    </div>
+    <div id="tResult"></div>
+  </section>
+  <section id="api">
+    <div class="card">
+      <div class="k">Schnittstelle dieses Hubs</div>
+      <p class="s" style="margin:8px 0 0">
+        Alles JSON, keine Anmeldung im LAN. Dieselbe Liste liefert
+        <code>/api</code> (JSON) und <code>/api.md</code> (Markdown) —
+        damit ein anderer Agent die Schnittstelle selbst lesen kann.
+        <a href="/api.md" target="_blank">Markdown öffnen</a>
+      </p>
+    </div>
+    <div class="card">
+      <div id="apiList" style="font-size:13px">lädt …</div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+const state = { tab: "over", flows: [], flowTag: "", tools: [], selFlow: null, selTool: null };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const bytes = n => n >= 2**30 ? (n/2**30).toFixed(1)+" GB" : n >= 2**20 ? (n/2**20).toFixed(1)+" MB" : (n/1024).toFixed(0)+" KB";
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  state.tab = b.dataset.tab;
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === state.tab));
+  refresh();
+});
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const t = await r.text();
+  try { return JSON.parse(t); } catch { return { ok: false, error: t.slice(0, 300) }; }
+}
+
+function statusPill(s) {
+  const cls = s === "done" ? "pill" : s === "failed" ? "pill bad" : s === "running" ? "pill warn" : "pill gray";
+  return `<span class="${cls}">${esc(s)}</span>`;
+}
+
+let apiLoaded = false;
+async function loadApi() {
+  if (apiLoaded) return;
+  const d = await api("/api");
+  const eps = d.endpoints || [];
+  if (!eps.length) { $("#apiList").textContent = d.error || "keine Beschreibung"; return; }
+  let html = "";
+  let group = "";
+  for (const e of eps) {
+    if (e.group !== group) {
+      group = e.group;
+      html += `<h3 style="margin:18px 0 6px;color:#9aa4b2;font-size:12px;letter-spacing:1px;text-transform:uppercase">${esc(group)}</h3>`;
+      html += `<table style="width:100%;border-collapse:collapse"><tr><th style="text-align:left">Methode</th><th style="text-align:left">Pfad</th><th style="text-align:left">Zweck</th></tr>`;
+    }
+    html += `<tr><td class="mono" style="white-space:nowrap;padding:4px 8px 4px 0">${esc(e.method)}</td>` +
+            `<td class="mono" style="padding:4px 8px 4px 0">${esc(e.path)}</td>` +
+            `<td style="padding:4px 0">${esc(e.purpose)}</td></tr>`;
+    const next = eps[eps.indexOf(e) + 1];
+    if (!next || next.group !== group) html += `</table>`;
+  }
+  // Beispiele und Hinweise
+  const withBody = eps.filter(e => e.body || e.note || e.returns);
+  for (const e of withBody) {
+    html += `<div style="margin:14px 0 0;padding:10px 12px;background:#141a23;border:1px solid #232b36;border-radius:8px">` +
+            `<div class="mono" style="color:#9aa4b2">${esc(e.method)} ${esc(e.path)}</div>`;
+    if (e.body) html += `<pre style="margin:8px 0 0;white-space:pre-wrap;color:#c9d2df">${esc(e.body)}</pre>`;
+    if (e.returns) html += `<div style="margin:8px 0 0;color:#8b93a5">Antwort: <span class="mono">${esc(e.returns)}</span></div>`;
+    if (e.note) html += `<div style="margin:8px 0 0;color:#a8b2c0">Hinweis: ${esc(e.note)}</div>`;
+    html += `</div>`;
+  }
+  $("#apiList").innerHTML = html;
+  apiLoaded = true;
+}
+
+async function refresh() {
+  const [health, fleet] = await Promise.all([api("/health"), api("/fleet")]);
+  $("#ver").textContent = "v" + (health.version || "?");
+  $("#clock").textContent = new Date().toLocaleTimeString("de-DE");
+
+  if (state.tab === "over" || state.tab === "machines") renderMachines(fleet);
+  if (state.tab === "tunnel") loadNetworks();
+  if (state.tab === "dl") loadDownloads();
+  if (state.tab === "api") loadApi();
+  if (state.tab === "over") {
+    const jobs = await api("/jobs?limit=6");
+    renderJobsMini(jobs.jobs || []);
+    const files = await api("/files");
+    const flows = await api("/workflows");
+    const jc = fleet.jobs || {};
+    $("#kOnline").textContent = `${fleet.online ?? 0} / ${(fleet.machines || []).length}`;
+    $("#kOnlineSub").textContent = (fleet.machines || []).filter(m => m.online).map(m => m.name).join(", ") || "niemand erreichbar";
+    const total = Object.values(jc).reduce((a, b) => a + b, 0);
+    $("#kJobs").textContent = total;
+    $("#kJobsSub").textContent = `${jc.queued || 0} offen · ${jc.running || 0} laufend · ${jc.failed || 0} fehlgeschlagen`;
+    const fs = files.files || [];
+    $("#kFiles").textContent = fs.length;
+    $("#kFilesSub").textContent = bytes(fs.reduce((a, f) => a + (f.size || 0), 0));
+    $("#kFlows").textContent = (flows.workflows || []).length;
+  }
+  if (state.tab === "jobs") loadJobs();
+  if (state.tab === "proto") loadLog();
+  if (state.tab === "files") loadFiles();
+  if (state.tab === "flows") loadFlows();
+  if (state.tab === "tools") loadTools();
+}
+
+function renderMachines(fleet) {
+  const rows = (fleet.machines || []).map(m => {
+    const tools = Object.entries(m.tools || {}).map(([k, v]) => `<span class="tag" title="${esc(v)}">${esc(k)}</span>`).join("");
+    return `<tr>
+      <td><span class="dot ${m.online ? "on" : "off"}"></span>${esc(m.name)}</td>
+      <td class="mono">${esc(m.address || "–")}</td>
+      <td>${m.online ? '<span class="good">online</span>' : '<span class="err">offline</span>'}</td>
+      <td>${esc(m.source || "–")}</td>
+      <td>${(m.roles || []).map(r => `<span class="tag">${esc(r)}</span>`).join("") || "–"}</td>
+      <td>${tools || "–"}</td>
+      <td class="mono">${esc(m.version || "–")}</td>
+      <td class="mono">${esc(m.desktop || "–")}</td>
+      <td class="mono">${esc((m.last_seen || "").replace("T", " ").replace("Z", ""))}</td>
+      <td>${m.source === "beat" ? `<button class="act" onclick="updateClient('${esc(m.name)}')">aktualisieren</button>` : ""}</td>
+    </tr>`;
+  }).join("");
+  const head = `<tr><th>Name</th><th>Adresse</th><th>Status</th><th>Quelle</th><th>Rollen</th><th>Werkzeuge</th><th>Client</th><th>Desktop</th><th>zuletzt</th><th></th></tr>`;
+  $("#tblMachines").innerHTML = head + rows;
+  $("#tblMachinesFull").innerHTML = head + rows;
+}
+
+function renderJobsMini(jobs) {
+  $("#tblJobsMini").innerHTML = `<tr><th>Auftrag</th><th>Status</th><th>Rechner</th><th>Start</th><th>Ergebnis</th></tr>` +
+    (jobs.map(j => `<tr><td>${esc(j.title || j.workflow || j.command || j.id)}</td><td>${statusPill(j.status)}</td>
+      <td>${esc(j.machine || "–")}</td><td class="mono">${j.started ? esc(logTime(j.started)) : "–"}</td>
+      <td class="mono">${j.status === "failed"
+        ? esc((j.error || j.output || "").slice(0, 70))
+        : j.status === "done" ? "exit " + j.exit : ""}</td></tr>`).join("") || "");
+}
+
+async function loadJobs() {
+  const f = $("#jobFilter").value;
+  const d = await api("/jobs?limit=50" + (f ? "&status=" + encodeURIComponent(f) : ""));
+  const rows = (d.jobs || []).map(j => `<tr>
+      <td class="mono">${esc(j.id)}</td>
+      <td>${esc(j.title || "")}${j.workflow ? `<div class="tag">${esc(j.workflow)}</div>` : ""}</td>
+      <td>${statusPill(j.status)}</td>
+      <td>${esc(j.machine || "–")}</td>
+      <td class="mono">${esc((j.created || "").replace("T", " ").replace("Z", ""))}</td>
+      <td class="mono">${esc((j.error || "").slice(0, 80))}</td>
+      <td>${j.status === "queued" || j.status === "running"
+        ? `<button class="act danger" onclick="cancelJob('${esc(j.id)}')">abbrechen</button>` : ""}</td>
+    </tr>`).join("");
+  $("#tblJobs").innerHTML = `<tr><th>ID</th><th>Titel / Vorlage</th><th>Status</th><th>Rechner</th><th>erstellt</th><th>Fehler</th><th></th></tr>` + rows;
+}
+
+async function cancelJob(id) {
+  if (!confirm("Auftrag " + id + " abbrechen?")) return;
+  await api("/jobs/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+  loadJobs(); refresh();
+}
+
+async function updateClient(name) {
+  if (!confirm("Client auf " + name + " aktualisieren? Er tauscht sich selbst und startet seinen Dienst neu.")) return;
+  const r = await api("/client-update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ machine: name }) });
+  alert(r && r.ok ? ("Aktualisierung eingereiht: " + ((r.job && r.job.id) || "")) : ("Fehler: " + ((r && r.error) || "unbekannt")));
+  refresh();
+}
+
+function logTime(ts) {
+  const d = new Date(ts);
+  if (isNaN(d)) return String(ts || "–");
+  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" }) +
+         " " + d.toLocaleTimeString("de-DE");
+}
+
+async function loadLog() {
+  const d = await api("/logs?n=200");
+  const all = d.logs || [];
+  const sel = $("#logFilter");
+  const cur = sel.value;
+  const sources = [...new Set(all.map(e => e.source || "hub"))].sort();
+  sel.innerHTML = '<option value="">alle</option>' +
+    sources.map(s => `<option${s === cur ? " selected" : ""}>${esc(s)}</option>`).join("");
+  const f = sel.value;
+  const rows = all.filter(e => !f || (e.source || "hub") === f).map(e => `<tr>
+      <td class="mono" style="white-space:nowrap">${esc(logTime(e.ts))}</td>
+      <td><span class="tag">${esc(e.source || "hub")}</span></td>
+      <td>${esc(e.text || "")}</td>
+    </tr>`).join("");
+  $("#tblLog").innerHTML = `<tr><th>Zeit</th><th>Quelle</th><th>Eintrag</th></tr>` + rows;
+}
+
+async function loadFiles() {
+  const d = await api("/files");
+  const rows = (d.files || []).map(f => `<tr>
+      <td class="mono">${esc(f.name)}</td><td>${bytes(f.size || 0)}</td>
+      <td class="mono">${esc((f.modified || "").replace("T", " ").replace("Z", ""))}</td>
+      <td class="mono">${esc((f.expires || "").replace("T", " ").replace("Z", ""))}</td>
+      <td><a href="/files/${encodeURIComponent(f.name)}">laden</a>
+          <button class="act danger" onclick="delFile('${esc(f.name)}')">löschen</button></td>
+    </tr>`).join("");
+  $("#tblFiles").innerHTML = `<tr><th>Datei</th><th>Größe</th><th>geändert</th><th>läuft ab</th><th></th></tr>` + rows;
+}
+
+async function delFile(name) {
+  if (!confirm("Datei " + name + " löschen?")) return;
+  await api("/files/" + encodeURIComponent(name), { method: "DELETE" });
+  loadFiles(); refresh();
+}
+
+async function loadFlows() {
+  const url = state.flowTag ? "/workflows?tag=" + encodeURIComponent(state.flowTag) : "/workflows";
+  const d = await api(url);
+  state.flows = d.workflows || [];
+  $("#flowFilter").innerHTML = state.flowTag
+    ? `gefiltert nach <span class="tag">${esc(state.flowTag)}</span> <a href="#" onclick="filterTag('${esc(state.flowTag)}'); return false;">aufheben</a>`
+    : "";
+  $("#flowList").innerHTML = state.flows.map(w => {
+    const label = (w.title && w.title.trim()) ? w.title : w.name;
+    const chips = (w.tags || []).map(t =>
+      `<span class="tag" onclick="event.stopPropagation(); filterTag('${esc(t)}')">${esc(t)}</span>`).join(" ");
+    const bild = w.needs_image ? `<span class="tag">Bild</span>` : "";
+    const stolper = (w.unknown_placeholders || []).length ? `<span class="tag" title="unbekannter Platzhalter">!</span>` : "";
+    return `<button class="${state.selFlow === w.name ? "active" : ""}" onclick="openFlow('${esc(w.name)}')">${esc(label)}
+      <span class="tag">${w.nodes} Knoten</span>${bild}${stolper} ${chips}
+      ${label !== w.name ? `<div class="hint mono">${esc(w.name)}</div>` : ""}</button>`;
+  }).join("") || `<button disabled>keine Vorlage</button>`;
+  if (!state.selFlow && state.flows.length) openFlow(state.flows[0].name);
+  if (state.tab === "over") $("#kFlows").textContent = state.flows.length;
+}
+
+// filterTag setzt den Themenfilter; zweiter Klick auf denselben Tag hebt ihn auf.
+async function filterTag(tag) {
+  state.flowTag = state.flowTag === tag ? "" : tag;
+  await loadFlows();
+}
+
+async function openFlow(name) {
+  state.selFlow = name;
+  $("#flowName").value = name;
+  const w = (state.flows || []).find(x => x.name === name) || {};
+  $("#flowTitle").value = w.title || "";
+  $("#flowTags").value = (w.tags || []).join(", ");
+  const teile = [];
+  if ((w.placeholders || []).length) teile.push("Platzhalter: " + w.placeholders.map(p => "{{" + p + "}}").join(" "));
+  if (w.needs_image) teile.push("braucht ein Bild");
+  if ((w.models || []).length) teile.push(w.models.length + " Modell(e): " + w.models.join(", "));
+  if ((w.unknown_placeholders || []).length) teile.push("⚠ unbekannt: " + w.unknown_placeholders.join(", "));
+  $("#flowFacts").textContent = teile.join(" · ");
+  const r = await fetch("/workflows/" + encodeURIComponent(name) + ".json");
+  const t = await r.text();
+  try { $("#flowBody").value = JSON.stringify(JSON.parse(t), null, 2); }
+  catch { $("#flowBody").value = t; }
+  $("#flowMsg").textContent = "";
+  loadFlows();
+}
+
+function newFlow() {
+  const name = ($("#flowNew").value || "").trim();
+  if (!name) return;
+  state.selFlow = name;
+  $("#flowName").value = name;
+  $("#flowBody").value = JSON.stringify({}, null, 2);
+  $("#flowMsg").textContent = "Neue Vorlage — Graph einfügen und speichern.";
+}
+
+async function saveFlow() {
+  const name = $("#flowName").value.trim();
+  if (!name) return;
+  const title = ($("#flowTitle").value || "").trim();
+  const tags = ($("#flowTags").value || "").split(",").map(t => t.trim()).filter(Boolean);
+  let payload;
+  try {
+    payload = JSON.parse($("#flowBody").value);
+  } catch (e) {
+    $("#flowMsg").innerHTML = '<span class="err">Graph ist kein gültiges JSON: ' + esc(e.message) + "</span>";
+    return;
+  }
+  // Art beibehalten: procedure-set-Vorlagen bleiben, was sie sind.
+  const vorher = (state.flows || []).find(x => x.name === name) || {};
+  const kind = vorher.kind || "comfy";
+  const d = await api("/workflows/" + encodeURIComponent(name),
+    { method: "PUT", body: JSON.stringify({ kind: kind, title: title, tags: tags, payload: payload }) });
+  let msg = d.ok ? '<span class="good">gespeichert</span>' : '<span class="err">' + esc(d.error || "Fehler") + "</span>";
+  if (d.warnings && d.warnings.length) msg += ' <span class="err">' + esc(d.warnings.join(" · ")) + "</span>";
+  $("#flowMsg").innerHTML = msg;
+  state.selFlow = name;
+  await loadFlows();
+  const w = (state.flows || []).find(x => x.name === name);
+  if (w) {
+    const teile = [];
+    if ((w.placeholders || []).length) teile.push("Platzhalter: " + w.placeholders.map(p => "{{" + p + "}}").join(" "));
+    if (w.needs_image) teile.push("braucht ein Bild");
+    if ((w.models || []).length) teile.push(w.models.length + " Modell(e)");
+    if ((w.unknown_placeholders || []).length) teile.push("⚠ unbekannt: " + w.unknown_placeholders.join(", "));
+    $("#flowFacts").textContent = teile.join(" · ");
+  }
+}
+
+async function delFlow() {
+  const name = $("#flowName").value.trim();
+  if (!name || !confirm("Vorlage " + name + " löschen?")) return;
+  const d = await api("/workflows/" + encodeURIComponent(name), { method: "DELETE" });
+  $("#flowMsg").innerHTML = d.ok ? '<span class="good">gelöscht</span>' : '<span class="err">' + esc(d.error) + "</span>";
+  state.selFlow = null;
+  loadFlows();
+}
+
+async function loadTools() {
+  const d = await api("/tools");
+  state.tools = d.tools || [];
+  $("#toolList").innerHTML = state.tools.map(t =>
+    `<button class="${state.selTool === t.name ? "active" : ""}" onclick="openTool('${esc(t.name)}')">${esc(t.label || t.name)}
+      ${t.installable ? '<span class="tag">installierbar</span>' : ""}</button>`).join("") || `<button disabled>Liste leer</button>`;
+  if (!state.selTool && state.tools.length) openTool(state.tools[0].name);
+  if (state.selTool) {
+    const cur = state.tools.find(t => t.name === state.selTool);
+    if (cur) $("#toolBody").value = JSON.stringify(cur, null, 2);
+  }
+}
+
+function openTool(name) {
+  state.selTool = name;
+  const t = state.tools.find(x => x.name === name);
+  $("#toolBody").value = JSON.stringify(t, null, 2);
+  $("#toolMsg").textContent = "";
+  loadTools();
+}
+
+function newTool() {
+  // Neuanlage-Modus: "__neu__" haelt loadTools() davon ab, einen bestehenden
+  // Eintrag in den Editor zu laden und den Entwurf zu ueberschreiben.
+  state.selTool = "__neu__";
+  $("#toolBody").value = JSON.stringify({
+    name: "neu",
+    label: "Neues Werkzeug",
+    hint: "Kurzbeschreibung — wofuer wird es gebraucht?",
+    installable: false,
+    paths: [],
+    which: [],
+    install: { kind: "none" }
+  }, null, 2);
+  $("#toolMsg").textContent = "Neuer Eintrag — Name anpassen und speichern.";
+  loadTools();
+}
+
+async function saveTool() {
+  let entry;
+  try { entry = JSON.parse($("#toolBody").value); }
+  catch (e) { $("#toolMsg").innerHTML = '<span class="err">kein JSON: ' + esc(e.message) + "</span>"; return; }
+  if (!entry.name) { $("#toolMsg").innerHTML = '<span class="err">name fehlt</span>'; return; }
+  const idx = state.tools.findIndex(t => t.name === state.selTool);
+  if (idx >= 0) state.tools[idx] = entry; else state.tools.push(entry);
+  if (state.selTool && state.selTool !== entry.name) {
+    state.tools = state.tools.filter(t => t.name !== state.selTool);
+  }
+  state.selTool = entry.name;
+  const d = await api("/tools", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tools: state.tools }) });
+  $("#toolMsg").innerHTML = d.ok ? '<span class="good">gespeichert — der nächste Scan der Clients nutzt die Liste</span>'
+                                 : '<span class="err">' + esc(d.error) + "</span>";
+  loadTools();
+}
+
+async function delTool() {
+  if (!state.selTool) return;
+  state.tools = state.tools.filter(t => t.name !== state.selTool);
+  await api("/tools", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tools: state.tools }) });
+  state.selTool = null;
+  $("#toolBody").value = "";
+  loadTools();
+}
+
+async function resetTools() {
+  if (!confirm("Software-Liste auf den Standard zurücksetzen?")) return;
+  const d = await api("/tools?reset=1", { method: "PUT" });
+  $("#toolMsg").textContent = d.ok ? "Standard wiederhergestellt" : d.error;
+  loadTools();
+}
+
+async function loadNetworks() {
+  const d = await api("/networks");
+  const rows = $("#netRows");
+  if (!rows) return;
+  const list = d.networks || [];
+  if (!list.length) { rows.innerHTML = '<tr><td colspan="7" class="hint">kein Netz eingetragen</td></tr>'; return; }
+  rows.innerHTML = list.map(n => {
+    const kind = n.kind === "hub" ? '<span class="pill">Hub</span>' : '<span class="pill gray">Router</span>';
+    const port = n.kind === "hub"
+      ? `<span style="white-space:nowrap"><input id="np-${esc(n.name)}" value="${n.listen_port || 0}" style="width:70px">
+         <button onclick="setNetPort('${esc(n.name)}')">setzen</button></span>`
+      : '<span class="hint">-</span>';
+    const fwd = n.router_forward ? `<div class="hint" style="margin-top:2px;max-width:220px">${esc(n.router_forward)}</div>` : "";
+    const ep = n.endpoint ? esc(n.endpoint) : '<span class="hint">-</span>';
+    return `<tr>
+      <td style="white-space:nowrap"><b>${esc(n.name)}</b></td>
+      <td>${kind}</td>
+      <td class="mono">${n.subnet ? esc(n.subnet) : '<span class="hint">(Router)</span>'}</td>
+      <td style="white-space:nowrap">${port}</td>
+      <td class="mono">${ep}${fwd}</td>
+      <td>${n.peers ?? 0}</td>
+      <td><button onclick="delNetwork('${esc(n.name)}', ${n.peers ?? 0})">entfernen</button></td>
+    </tr>`;
+  }).join("");
+}
+
+async function addNetwork() {
+  const body = {
+    name: $("#nName").value.trim(),
+    kind: $("#nKind").value,
+    subnet: $("#nSubnet").value.trim(),
+    port: parseInt($("#nPort").value || "0", 10),
+    endpoint: $("#nEndpoint").value.trim()
+  };
+  const d = await api("/networks", { method: "POST", headers: { "Content-Type": "application/json" },
+                                     body: JSON.stringify(body) });
+  $("#netMsg").textContent = d.error ? d.error : `Netz „${d.name}" angelegt.` + (d.router_forward ? " " + d.router_forward : "");
+  if (!d.error) { $("#nName").value = ""; $("#nSubnet").value = ""; $("#nEndpoint").value = ""; }
+  loadNetworks();
+}
+
+async function setNetPort(name) {
+  const val = parseInt($("#np-" + name).value || "0", 10);
+  const d = await api("/networks/" + encodeURIComponent(name), { method: "PUT",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ port: val }) });
+  $("#netMsg").textContent = d.error ? d.error
+    : `Netz „${name}": ${(d.changed || []).join(", ") || "nichts geändert"}` + (d.router_forward ? " — " + d.router_forward : "");
+  loadNetworks();
+}
+
+async function delNetwork(name, peers) {
+  const warn = peers > 0 ? `Das Netz „${name}" hat ${peers} Rechner. Trotzdem entfernen?` : `Netz „${name}" entfernen?`;
+  if (!confirm(warn)) return;
+  const d = await api("/networks/" + encodeURIComponent(name) + (peers > 0 ? "?force=1" : ""), { method: "DELETE" });
+  $("#netMsg").textContent = d.error ? d.error : `Netz „${name}" entfernt. Verbleibend: ${(d.networks || []).join(", ")}`;
+  loadNetworks();
+}
+
+async function loadDownloads() {
+  const d = await api("/downloads");
+  const rows = $("#dlRows");
+  if (!rows) return;
+  if (!d.ok) { rows.innerHTML = `<tr><td colspan="6" class="hint">${esc(d.error || "keine Pakete")}</td></tr>`; return; }
+  const showAll = document.querySelector("#dlAll")?.checked;
+  const packets = (d.packets || []).filter(p => showAll || (d.latest && d.latest[p.kind] === p.version));
+  if (!packets.length) { rows.innerHTML = '<tr><td colspan="6" class="hint">keine Pakete abgelegt</td></tr>'; return; }
+  const mb = n => (n / 1048576).toFixed(1) + " MB";
+  rows.innerHTML = packets.map(p => {
+    const art = p.kind === "desktop" ? '<span class="pill">Desktop</span>' : '<span class="pill gray">Kern</span>';
+    const ver = (d.latest && d.latest[p.kind] === p.version) ? `<b>${esc(p.version)}</b>` : esc(p.version);
+    const sum = p.sha256 ? `<span class="mono" title="${esc(p.sha256)}">${esc(p.sha256.slice(0, 16))}…</span>` : '<span class="hint">-</span>';
+    return `<tr>
+      <td style="white-space:nowrap">${art}</td>
+      <td>${ver}</td>
+      <td class="mono">${esc(p.platform)}</td>
+      <td style="white-space:nowrap">${mb(p.size)}</td>
+      <td>${sum}</td>
+      <td><a class="dl" href="${esc(p.url)}" download>laden</a></td>
+    </tr>`;
+  }).join("");
+  const total = (d.packets || []).length;
+  $("#dlMsg").textContent = showAll
+    ? `${packets.length} Paket(e) aller Fassungen, Quelle: dieser Hub.`
+    : `${packets.length} Paket(e) — neueste Fassung je Sorte (${total} insgesamt abgelegt).`;
+}
+
+async function initTunnel() {
+  // „Nur über den Tunnel" sinnvoll vorbelegen: standardmaessig nur der Hub.
+  if (!$("#tOnly").value.trim() && location.hostname) $("#tOnly").value = location.hostname + "/32";
+  const m = await api("/meta");
+  if (!m.tunnel) {
+    $("#tResult").innerHTML = '<p class="hint">Der Tunnel-Teil ist nicht verdrahtet: der Hub braucht <span class="mono">SESAME_HERMES_URL</span> (Chat-Container), sonst kann er keine Bundles bauen.</p>';
+    // Nur den Bundle-Knopf sperren — nicht jeden primary-Knopf im Tab.
+    const bb = document.querySelector("#tunnel button[onclick='makeTunnel()']");
+    if (bb) { bb.disabled = true; bb.textContent = "nicht verfügbar"; }
+  }
+}
+
+async function makeTunnel() {
+  const fd = new FormData();
+  fd.append("name", $("#tName").value);
+  fd.append("role", $("#tRole").value);
+  fd.append("only", $("#tOnly").value);
+  fd.append("passphrase", $("#tPass").value);
+  fd.append("ssh", $("#tSsh").checked ? "on" : "");
+  fd.append("conf", new Blob([$("#tConf").value], { type: "text/plain" }), "peer.conf");
+  $("#tResult").innerHTML = "<p class='hint'>baue Bundle …</p>";
+  const d = await api("/admin/client", { method: "POST", body: fd });
+  if (!d.ok) { $("#tResult").innerHTML = '<p class="err">' + esc(d.error || "fehlgeschlagen") + "</p>"; return; }
+  const pass = d.generated_passphrase
+    ? `<p style="margin-top:8px"><b>Passphrase (jetzt notieren, sie wird nicht gespeichert):</b><br>
+       <span class="mono" style="font-size:16px;letter-spacing:1px">${esc(d.generated_passphrase)}</span></p>`
+    : "";
+  $("#tResult").innerHTML = `<div class="card" style="margin-top:14px">
+      <div class="k">Bundle</div>
+      <p><a href="${esc(d.bundle)}" download="${esc(d.name)}.sesame">${esc(d.name)}.sesame</a> · ${bytes(d.bundle_size || 0)}</p>
+      <p class="mono" style="word-break:break-all">${esc(d.pubkey || "")}</p>
+      <p>Zugriff im Tunnel: <span class="mono">${esc(d.only || "nur der Hub")}</span></p>
+      <p>SSH: ${d.ssh ? "ja — wird auf dem Rechner eingerichtet, nachdem der Nutzer dort zustimmt" : "nein"}</p>
+      ${pass}
+      <p class="hint">Datei auf den Rechner kopieren, dort <span class="mono">sesame up --config …</span>; die Passphrase wird beim ersten Start einmal gefragt.</p>
+    </div>`;
+}
+
+initTunnel();
+refresh();
+setInterval(() => { if (["over","machines","jobs","files"].includes(state.tab)) refresh(); }, 4000);
+setInterval(() => $("#clock").textContent = new Date().toLocaleTimeString("de-DE"), 1000);
+</script>
+</body>
+</html>

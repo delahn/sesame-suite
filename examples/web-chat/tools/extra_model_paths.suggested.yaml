@@ -1,0 +1,34 @@
+# Suggested extra_model_paths.yaml for the ComfyUI instance that is ACTUALLY
+# listening on 127.0.0.1:8188 (F:\ComfyUI\ComfyUI_windows_portable\ComfyUI).
+#
+# Why: that portable install has no extra_model_paths.yaml, so it only sees the
+# handful of files physically inside its own models\ folders
+# (hi3d_v1 checkpoint, pixal3d/trellis_2 unets, trellis_2_shape_vae,
+#  three clip_vision models). The qwen_image_2.1 / flux-2-klein models that live
+# on F:\ComfyUI-Models are NOT visible to it, therefore text-to-image cannot run.
+#
+# Install: copy this file to
+#   F:\ComfyUI\ComfyUI_windows_portable\ComfyUI\extra_model_paths.yaml
+# and restart that ComfyUI once (paths are read at import time).
+# The Easy-Install at C:\AI\ComfyUI-Easy\... already has an equivalent file,
+# but that is a different installation and is not the process on port 8188.
+
+comfy_shared:
+    base_path: F:\ComfyUI-Models
+    is_default: true
+    checkpoints: checkpoints/
+    diffusion_models: |
+        diffusion_models/
+        unet/
+    text_encoders: |
+        text_encoders/
+        clip/
+    vae: vae/
+    clip_vision: clip_vision/
+    loras: loras/
+    upscale_models: upscale_models/
+    controlnet: controlnet/
+    embeddings: embeddings/
+    model_patches: model_patches/
+    background_removal: background_removal/
+    style_models: style_models/
